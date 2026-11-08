@@ -25,7 +25,7 @@ fn main() -> ExitCode {
     let result = match &command {
         Command::Serve { model } => commands::serve::run(model),
         Command::Record => ctl::record(),
-        Command::Transcribe => ctl::transcribe(),
+        Command::Transcribe { language } => ctl::transcribe(language.clone()),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,

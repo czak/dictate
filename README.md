@@ -41,7 +41,7 @@ dictate record
 Stop recording, transcribe, and immediately type the text into the active window:
 
 ```sh
-dictate transcribe
+dictate transcribe pl
 ```
 
 You probably want to bind them to keys in your desktop, for example:
@@ -52,14 +52,14 @@ Hold the key to record, release to transcribe:
 
 ```
 bindsym XF86AudioRecord exec dictate record
-bindsym --release XF86AudioRecord exec dictate transcribe
+bindsym --release XF86AudioRecord exec dictate transcribe pl
 ```
 
 ### Or Hyprland
 
 ```lua
 hl.bind("XF86AudioRecord", hl.dsp.exec_cmd("dictate record"))
-hl.bind("XF86AudioRecord", hl.dsp.exec_cmd("dictate transcribe"), { release = true })
+hl.bind("XF86AudioRecord", hl.dsp.exec_cmd("dictate transcribe pl"), { release = true })
 ```
 
 ## How to build
@@ -80,5 +80,5 @@ cargo build --release
 
 ## (Maybe) to do
 
-- [ ] Language hint for multi-language models (something like `dictate transcribe <lang>`).
+- [x] Language hint for multi-language models (`dictate transcribe <lang>`).
 - [ ] Vocabulary (will depend on model support in transcribe.cpp)

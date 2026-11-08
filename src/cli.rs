@@ -6,7 +6,8 @@ Local speech-to-text using a GGUF model supported by transcribe.cpp.
 Usage:
   dictate serve <MODEL>         Load the model and serve requests on the socket
   dictate record                Start recording from the default microphone
-  dictate transcribe            Stop recording, transcribe, and type the text";
+  dictate transcribe [LANG]     Stop recording, transcribe, and type the text.
+                                LANG is an optional ISO language hint, e.g. pl";
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Command {
@@ -16,8 +17,8 @@ pub enum Command {
     /// Start recording from the default microphone.
     Record,
 
-    /// Stop recording, transcribe it, and type the text.
-    Transcribe,
+    /// Stop recording, transcribe it, and type the text. `language` is an optional hint.
+    Transcribe { language: Option<String> },
 }
 
 /// Parses the arguments after the program name. On error, returns a message
@@ -39,7 +40,9 @@ where
             }
         }
         "record" => Command::Record,
-        "transcribe" => Command::Transcribe,
+        "transcribe" => Command::Transcribe {
+            language: args.next(),
+        },
         _ => return Err(format!("unknown command: {name}")),
     };
 
@@ -79,7 +82,16 @@ mod tests {
     #[test]
     fn record_and_transcribe() {
         assert_eq!(run(&["record"]), Ok(Command::Record));
-        assert_eq!(run(&["transcribe"]), Ok(Command::Transcribe));
+        assert_eq!(
+            run(&["transcribe"]),
+            Ok(Command::Transcribe { language: None })
+        );
+        assert_eq!(
+            run(&["transcribe", "pl"]),
+            Ok(Command::Transcribe {
+                language: Some("pl".into())
+            })
+        );
     }
 
     #[test]
@@ -129,7 +141,7 @@ mod tests {
             Err("unexpected argument: extra".into())
         );
         assert_eq!(
-            run(&["transcribe", "-h"]),
+            run(&["transcribe", "pl", "-h"]),
             Err("unexpected argument: -h".into())
         );
     }

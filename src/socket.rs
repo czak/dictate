@@ -19,7 +19,8 @@ pub enum Request {
     /// Begin recording from the default microphone.
     Record,
     /// End the recording, transcribe it, and type the text into the focused window.
-    Transcribe,
+    /// `language` is an ISO code hint; `None` autodetects.
+    Transcribe { language: Option<String> },
 }
 
 /// The server's answer to a [`Request`].

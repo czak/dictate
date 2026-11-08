@@ -32,21 +32,27 @@ pub fn run(model_path: &Path) -> Result<()> {
         }
     };
     let started = Instant::now();
-    let mut session = Model::load(model_path)?.session()?;
+    let model = Model::load(model_path)?;
+    let mut session = model.session()?;
     log::info!(
         "Loaded {} in {:.2}s",
         model_path.display(),
         started.elapsed().as_secs_f64()
     );
+    let languages = model.capabilities().languages;
+    if !languages.is_empty() {
+        log::info!("Supported languages: {}", languages.join(", "));
+    }
     let mut recording = None;
 
     server::serve(move |request| match request {
         Request::Record => actions::record(&mut recording, indicator.as_mut()),
-        Request::Transcribe => actions::transcribe(
+        Request::Transcribe { language } => actions::transcribe(
             &mut recording,
             &mut session,
             &mut keyboard,
             indicator.as_mut(),
+            language.as_deref(),
         ),
     })
 }

@@ -15,6 +15,7 @@ pub fn transcribe(
     session: &mut Session,
     keyboard: &mut Typist,
     indicator: Option<&mut RecordingIndicator>,
+    language: Option<&str>,
 ) -> Result<()> {
     let recording = recording.take().context("not recording")?;
     if let Some(indicator) = indicator
@@ -27,7 +28,7 @@ pub fn transcribe(
         "Recording stopped. {:.2}s captured",
         capture::duration_secs(samples.len())
     );
-    let text = run_model(session, &samples)?;
+    let text = run_model(session, &samples, language)?;
     // Keep the transcript in the error so it is not lost if typing fails.
     let skipped = keyboard
         .type_text(&text)
@@ -38,10 +39,16 @@ pub fn transcribe(
     Ok(())
 }
 
-fn run_model(session: &mut Session, samples: &[f32]) -> Result<String> {
+fn run_model(session: &mut Session, samples: &[f32], language: Option<&str>) -> Result<String> {
     let audio_secs = capture::duration_secs(samples.len());
     let started = Instant::now();
-    let result = session.run(samples, &RunOptions::default())?;
+    let result = session.run(
+        samples,
+        &RunOptions {
+            language: language.map(Into::into),
+            ..RunOptions::default()
+        },
+    )?;
     let elapsed_secs = started.elapsed().as_secs_f64();
     log::info!(
         "Transcribed in {elapsed_secs:.2}s ({:.0}x realtime)",

@@ -11,8 +11,8 @@ pub fn record() -> Result<()> {
 }
 
 /// Asks the server to stop recording, transcribe it, and type the text.
-pub fn transcribe() -> Result<()> {
-    send(&Request::Transcribe)
+pub fn transcribe(language: Option<String>) -> Result<()> {
+    send(&Request::Transcribe { language })
 }
 
 fn send(request: &Request) -> Result<()> {

@@ -48,7 +48,7 @@ impl Dictation {
             model_path.display(),
             started.elapsed().as_secs_f64()
         );
-        let languages = model.capabilities().languages;
+        let languages = model.capabilities()?.languages;
         if !languages.is_empty() {
             log::info!("Supported languages: {}", languages.join(", "));
         }

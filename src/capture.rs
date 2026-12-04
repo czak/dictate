@@ -13,35 +13,43 @@ const CONFIG: StreamConfig = StreamConfig {
     buffer_size: BufferSize::Default,
 };
 
-/// An in-progress recording. Dropping it without calling [`finish`] discards the audio.
-pub type Recording = (Stream, Arc<Mutex<Vec<f32>>>);
+/// An in-progress recording. Dropping it without calling [`finish`] discards
+/// the audio.
+///
+/// [`finish`]: Recording::finish
+pub struct Recording {
+    stream: Stream,
+    samples: Arc<Mutex<Vec<f32>>>,
+}
 
-/// Starts recording mono 16 kHz f32 audio from the default input device.
-pub fn start() -> Result<Recording> {
-    let host = cpal::default_host();
-    let device = host
-        .default_input_device()
-        .context("no default input device")?;
+impl Recording {
+    /// Starts recording mono 16 kHz f32 audio from the default input device.
+    pub fn start() -> Result<Self> {
+        let device = cpal::default_host()
+            .default_input_device()
+            .context("no default input device")?;
 
-    let samples = Arc::new(Mutex::new(Vec::new()));
-    let sink = Arc::clone(&samples);
-    let stream = device.build_input_stream::<f32, _, _>(
-        CONFIG,
-        move |data: &[f32], _| sink.lock().unwrap().extend_from_slice(data),
-        |err| log::err!("Stream error: {err}"),
-        None,
-    )?;
-    stream.play()?;
-    Ok((stream, samples))
+        let samples = Arc::new(Mutex::new(Vec::new()));
+        let sink = Arc::clone(&samples);
+        let stream = device.build_input_stream::<f32, _, _>(
+            CONFIG,
+            move |data: &[f32], _| sink.lock().unwrap().extend_from_slice(data),
+            |err| log::err!("Stream error: {err}"),
+            None,
+        )?;
+        stream.play()?;
+        Ok(Self { stream, samples })
+    }
+
+    /// Stops recording and returns everything captured.
+    pub fn finish(self) -> Vec<f32> {
+        // Dropping the stream stops the callback, so nothing else holds the lock.
+        drop(self.stream);
+        std::mem::take(&mut *self.samples.lock().unwrap())
+    }
 }
 
 /// Length in seconds of `samples` captured samples.
 pub fn duration_secs(samples: usize) -> f64 {
     samples as f64 / f64::from(CONFIG.sample_rate)
-}
-
-/// Stops recording and returns everything captured.
-pub fn finish((stream, samples): Recording) -> Vec<f32> {
-    drop(stream);
-    std::mem::take(&mut *samples.lock().unwrap())
 }

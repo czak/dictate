@@ -1,12 +1,11 @@
-use std::fs::File;
-use std::io::Write;
+//! Shared-memory pixel buffers for surfaces.
+
 use std::os::fd::AsFd;
 
 use anyhow::{Result, ensure};
-use rustix::fs::{MemfdFlags, memfd_create};
 use wayland_client::protocol::{wl_buffer, wl_shm};
 
-use super::Wayland;
+use super::{Wayland, memfd};
 
 /// A pixel buffer in shared memory, in premultiplied ARGB8888. It is written
 /// once and can be attached to any number of surfaces.
@@ -26,19 +25,16 @@ impl ShmBuffer {
             argb.len()
         );
 
-        let fd = memfd_create("dictate-shm", MemfdFlags::CLOEXEC)?;
-        let mut file = File::from(fd);
-        file.write_all(argb)?;
-
-        let shm: wl_shm::WlShm = wl.shm()?;
-        let pool = shm.create_pool(file.as_fd(), len as i32, &wl.qh(), ());
+        let file = memfd("dictate-shm", argb)?;
+        let qh = wl.qh();
+        let pool = wl.shm()?.create_pool(file.as_fd(), len as i32, &qh, ());
         let buffer = pool.create_buffer(
             0,
             width as i32,
             height as i32,
             (width * 4) as i32,
             wl_shm::Format::Argb8888,
-            &wl.qh(),
+            &qh,
             (),
         );
         pool.destroy();

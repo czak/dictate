@@ -1,18 +1,15 @@
 //! A `zwp_virtual_keyboard_v1` attached to the first seat. It sends key events
 //! and keymaps to the focused window. It knows nothing about text or layouts.
 
-use std::fs::File;
-use std::io::Write;
 use std::os::fd::AsFd;
 use std::thread;
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
-use rustix::fs::{MemfdFlags, memfd_create};
 use wayland_client::protocol::wl_keyboard;
 use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::zwp_virtual_keyboard_v1::ZwpVirtualKeyboardV1;
 
-use super::Wayland;
+use super::{Wayland, memfd};
 
 /// Pause after a keymap upload so the focused client can apply it. Without it
 /// the client drops the first key.
@@ -42,9 +39,7 @@ impl VirtualKeyboard {
     pub fn set_keymap(&self, xkb: &str) -> Result<()> {
         let mut bytes = xkb.as_bytes().to_vec();
         bytes.push(0);
-        let fd = memfd_create("dictate-keymap", MemfdFlags::CLOEXEC)?;
-        let mut file = File::from(fd);
-        file.write_all(&bytes)?;
+        let file = memfd("dictate-keymap", &bytes)?;
 
         self.keyboard.keymap(
             wl_keyboard::KeymapFormat::XkbV1.into(),

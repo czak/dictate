@@ -45,10 +45,6 @@ pub struct OverlaySpec {
 /// [`hide`]: OverlaySurface::hide
 pub struct OverlaySurface {
     wl: Wayland,
-    shown: Option<Shown>,
-}
-
-struct Shown {
     surface: wl_surface::WlSurface,
     layer: ZwlrLayerSurfaceV1,
 }
@@ -71,10 +67,8 @@ impl OverlaySurface {
         // Dropping `this` on an error below destroys the surface.
         let this = Self {
             wl: wl.clone(),
-            shown: Some(Shown {
-                surface: surface.clone(),
-                layer: layer.clone(),
-            }),
+            surface: surface.clone(),
+            layer: layer.clone(),
         };
 
         layer.set_size(spec.width, spec.height);
@@ -97,22 +91,17 @@ impl OverlaySurface {
     }
 
     /// Removes the overlay and waits until the compositor has processed it.
-    pub fn hide(mut self) -> Result<()> {
-        self.destroy();
-        self.wl.roundtrip()
-    }
-
-    fn destroy(&mut self) {
-        if let Some(shown) = self.shown.take() {
-            shown.layer.destroy();
-            shown.surface.destroy();
-        }
+    pub fn hide(self) -> Result<()> {
+        let wl = self.wl.clone();
+        drop(self);
+        wl.roundtrip()
     }
 }
 
 impl Drop for OverlaySurface {
     fn drop(&mut self) {
-        self.destroy();
+        self.layer.destroy();
+        self.surface.destroy();
     }
 }
 

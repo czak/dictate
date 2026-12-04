@@ -1,8 +1,7 @@
-mod actions;
 mod capture;
 mod cli;
-mod commands;
-mod ctl;
+mod client;
+mod dictation;
 mod indicator;
 mod keyboard;
 mod log;
@@ -22,10 +21,10 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let result = match &command {
-        Command::Serve { model } => commands::serve::run(model),
-        Command::Record => ctl::record(),
-        Command::Transcribe { language } => ctl::transcribe(language.clone()),
+    let result = match command {
+        Command::Serve { model } => server::run(&model),
+        Command::Record => client::record(),
+        Command::Transcribe { language } => client::transcribe(language),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,

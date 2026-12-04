@@ -13,7 +13,7 @@ use xkbcommon::xkb;
 /// must be held while the key is pressed. A mask of 0 means no modifiers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Stroke {
-    /// Evdev key code. This is the XKB keycode minus 8.
+    /// Evdev key code. This is the XKB keycode minus [`EVDEV_OFFSET`].
     pub code: u32,
     pub mods: u32,
 }
@@ -24,6 +24,9 @@ pub struct Keymap {
     text: String,
     strokes: HashMap<char, Stroke>,
 }
+
+/// XKB keycodes are evdev codes shifted up by 8.
+const EVDEV_OFFSET: u32 = 8;
 
 /// Upper bound on the masks read per level. XKB levels rarely need more than a
 /// few masks, so this is generous.
@@ -94,7 +97,7 @@ impl Keymap {
                     continue;
                 };
                 let stroke = Stroke {
-                    code: raw - 8,
+                    code: raw - EVDEV_OFFSET,
                     mods,
                 };
                 for &sym in keymap.key_get_syms_by_level(key, 0, level) {

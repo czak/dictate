@@ -1,11 +1,20 @@
+//! Minimal leveled logging to stderr. The level label is coloured when stderr
+//! is a terminal, and plain otherwise (for example under a service manager).
+
 use std::fmt::Arguments;
-use std::io::{self, Write};
+use std::io::{self, IsTerminal, Write};
 
 const RESET: &str = "\x1b[0m";
 
 pub fn emit(color: &str, label: &str, message: Arguments) {
-    let mut stderr = io::stderr().lock();
-    let _ = writeln!(stderr, "{color}{label:<7}{RESET} {message}");
+    let stderr = io::stderr();
+    let result = if stderr.is_terminal() {
+        writeln!(stderr.lock(), "{color}{label:<7}{RESET} {message}")
+    } else {
+        writeln!(stderr.lock(), "{label:<7} {message}")
+    };
+    // There is nowhere left to report a failure to write to stderr.
+    let _ = result;
 }
 
 macro_rules! info {

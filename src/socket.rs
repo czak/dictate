@@ -31,17 +31,15 @@ pub enum Reply {
     Error(String),
 }
 
-/// `$XDG_RUNTIME_DIR/dictate.sock`.
-///
-/// Panics if `XDG_RUNTIME_DIR` is unset.
-pub fn path() -> PathBuf {
-    let dir = env::var_os("XDG_RUNTIME_DIR").expect("XDG_RUNTIME_DIR must be set");
-    PathBuf::from(dir).join("dictate.sock")
+/// `$XDG_RUNTIME_DIR/dictate.sock`. Fails if `XDG_RUNTIME_DIR` is unset.
+pub fn path() -> Result<PathBuf> {
+    let dir = env::var_os("XDG_RUNTIME_DIR").context("XDG_RUNTIME_DIR is not set")?;
+    Ok(PathBuf::from(dir).join("dictate.sock"))
 }
 
 /// Connects to the server, sends `request`, and returns its reply.
 pub fn send(request: &Request) -> Result<Reply> {
-    let socket = path();
+    let socket = path()?;
     let stream = UnixStream::connect(&socket).with_context(|| {
         format!(
             "cannot reach server at {}; start it with `dictate serve <model.gguf>`",
@@ -59,7 +57,9 @@ pub fn write_message(mut writer: impl Write, message: &impl Serialize) -> Result
     Ok(())
 }
 
-/// Reads one message. `None` means the peer sent an empty line or closed the connection.
+/// Reads one message. `None` means the peer sent an empty line or closed the
+/// connection. Anything after the first line is discarded, which is fine as
+/// each connection carries a single message in each direction.
 pub fn read_message<T: DeserializeOwned>(reader: impl Read) -> Result<Option<T>> {
     let mut line = String::new();
     BufReader::new(reader).read_line(&mut line)?;

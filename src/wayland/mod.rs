@@ -9,9 +9,12 @@ mod shm;
 mod virtual_keyboard;
 
 use std::cell::RefCell;
+use std::fs::File;
+use std::io::Write;
 use std::rc::Rc;
 
 use anyhow::{Context, Result};
+use rustix::fs::{MemfdFlags, memfd_create};
 use wayland_client::protocol::{
     wl_buffer, wl_compositor, wl_region, wl_registry, wl_seat, wl_shm, wl_shm_pool, wl_surface,
 };
@@ -40,7 +43,7 @@ struct Inner {
 /// The globals bound from the registry. Each one is `None` if the compositor
 /// does not advertise it.
 #[derive(Default)]
-pub(super) struct State {
+struct State {
     seat: Option<wl_seat::WlSeat>,
     virtual_keyboard_manager: Option<ZwpVirtualKeyboardManagerV1>,
     compositor: Option<wl_compositor::WlCompositor>,
@@ -64,13 +67,13 @@ impl Wayland {
         }))))
     }
 
-    pub(super) fn qh(&self) -> QueueHandle<State> {
+    fn qh(&self) -> QueueHandle<State> {
         self.0.borrow().queue.handle()
     }
 
     /// Sends pending requests and waits until the compositor has handled them.
     /// Events it sent in the meantime are dispatched.
-    pub(super) fn roundtrip(&self) -> Result<()> {
+    fn roundtrip(&self) -> Result<()> {
         let mut inner = self.0.borrow_mut();
         let Inner { queue, state, .. } = &mut *inner;
         queue.roundtrip(state)?;
@@ -78,7 +81,7 @@ impl Wayland {
     }
 
     /// Dispatches events until `done` returns true.
-    pub(super) fn wait_until(&self, done: impl Fn() -> bool) -> Result<()> {
+    fn wait_until(&self, done: impl Fn() -> bool) -> Result<()> {
         let mut inner = self.0.borrow_mut();
         let Inner { queue, state, .. } = &mut *inner;
         while !done() {
@@ -87,26 +90,26 @@ impl Wayland {
         Ok(())
     }
 
-    pub(super) fn seat(&self) -> Result<wl_seat::WlSeat> {
+    fn seat(&self) -> Result<wl_seat::WlSeat> {
         self.global(|s| s.seat.clone(), "wl_seat")
     }
 
-    pub(super) fn virtual_keyboard_manager(&self) -> Result<ZwpVirtualKeyboardManagerV1> {
+    fn virtual_keyboard_manager(&self) -> Result<ZwpVirtualKeyboardManagerV1> {
         self.global(
             |s| s.virtual_keyboard_manager.clone(),
             "zwp_virtual_keyboard_manager_v1",
         )
     }
 
-    pub(super) fn compositor(&self) -> Result<wl_compositor::WlCompositor> {
+    fn compositor(&self) -> Result<wl_compositor::WlCompositor> {
         self.global(|s| s.compositor.clone(), "wl_compositor")
     }
 
-    pub(super) fn shm(&self) -> Result<wl_shm::WlShm> {
+    fn shm(&self) -> Result<wl_shm::WlShm> {
         self.global(|s| s.shm.clone(), "wl_shm")
     }
 
-    pub(super) fn layer_shell(&self) -> Result<ZwlrLayerShellV1> {
+    fn layer_shell(&self) -> Result<ZwlrLayerShellV1> {
         self.global(|s| s.layer_shell.clone(), "zwlr_layer_shell_v1")
     }
 
@@ -114,6 +117,15 @@ impl Wayland {
         let inner = self.0.borrow();
         get(&inner.state).with_context(|| format!("compositor does not advertise {interface}"))
     }
+}
+
+/// An anonymous in-memory file holding `contents`, for passing data to the
+/// compositor by file descriptor. The file must stay open until the compositor
+/// has received the fd, so callers drop it only after a roundtrip.
+fn memfd(name: &str, contents: &[u8]) -> Result<File> {
+    let mut file = File::from(memfd_create(name, MemfdFlags::CLOEXEC)?);
+    file.write_all(contents)?;
+    Ok(file)
 }
 
 impl Dispatch<wl_registry::WlRegistry, ()> for State {

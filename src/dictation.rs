@@ -108,8 +108,11 @@ impl Dictation {
             .keyboard
             .type_text(&text)
             .map_err(|err| anyhow!("cannot type transcript ({err:#}): {text}"))?;
-        if skipped > 0 {
-            log::warning!("Skipped {skipped} characters that have no key");
+        if !skipped.is_empty() {
+            log::warning!(
+                "Skipped {} characters that have no key: {skipped:?} in {text:?}",
+                skipped.chars().count()
+            );
         }
         Ok(())
     }

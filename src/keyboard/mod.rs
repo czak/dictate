@@ -36,15 +36,15 @@ impl Typist {
         Ok(Self { keyboard, keymap })
     }
 
-    /// Types `text` into the focused window and returns how many characters had
+    /// Types `text` into the focused window and returns the characters that had
     /// no key and were skipped. Blocks until the compositor has received the
     /// events.
-    pub fn type_text(&mut self, text: &str) -> Result<usize> {
-        let mut skipped = 0;
+    pub fn type_text(&mut self, text: &str) -> Result<String> {
+        let mut skipped = String::new();
         let mut typed = 0;
         for c in text.chars().filter(is_typable) {
             let Some(stroke) = self.keymap.stroke(c) else {
-                skipped += 1;
+                skipped.push(c);
                 continue;
             };
             self.keyboard.tap(stroke.code, stroke.mods);
@@ -76,7 +76,7 @@ mod tests {
             .nth(text.chars().count() / 2)
             .map_or(text.len(), |(i, _)| i);
         let (first, second) = text.split_at(mid);
-        assert_eq!(typist.type_text(first).unwrap(), 0);
-        assert_eq!(typist.type_text(second).unwrap(), 0);
+        assert_eq!(typist.type_text(first).unwrap(), "");
+        assert_eq!(typist.type_text(second).unwrap(), "");
     }
 }

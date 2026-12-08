@@ -73,8 +73,8 @@ cargo build --release
 - I have good results with the `vulkan` backend, so it is currently enabled. If you don't like that, just revert to:
 
   ```diff
-  -transcribe-cpp = { version = "0.3.1", features = ["vulkan"] }
-  +transcribe-cpp = "0.3.1"
+  -transcribe-cpp = { version = "0.6.0", features = ["vulkan"] }
+  +transcribe-cpp = "0.6.0"
   ```
 - The keyboard logic mimics actual keyboard layout and is currently hardcoded to `pl`. Chromium did not like made up keymaps.
 

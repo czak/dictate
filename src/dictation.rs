@@ -5,7 +5,7 @@ use std::path::Path;
 use std::time::Instant;
 
 use anyhow::{Context, Result, anyhow, bail};
-use transcribe_cpp::{Model, RunOptions, Session, disable_logging};
+use transcribe_cpp::{Model, RunOptions, Session, TranscriptStyle, disable_logging};
 
 use crate::capture::{self, Recording};
 use crate::indicator::RecordingIndicator;
@@ -48,6 +48,10 @@ impl Dictation {
             model_path.display(),
             started.elapsed().as_secs_f64()
         );
+        match model.device() {
+            Ok(device) => log::info!("Running on {} ({})", model.backend(), device.description),
+            Err(_) => log::info!("Running on {}", model.backend()),
+        }
         let languages = model.capabilities()?.languages;
         if !languages.is_empty() {
             log::info!("Supported languages: {}", languages.join(", "));
@@ -120,6 +124,9 @@ impl Dictation {
     fn run_model(&mut self, samples: &[f32], language: Option<&str>) -> Result<String> {
         let options = RunOptions {
             language: language.map(Into::into),
+            // Drop fillers, repetitions and false starts. Models without the
+            // feature ignore it.
+            transcript_style: TranscriptStyle::Clean,
             ..RunOptions::default()
         };
         let started = Instant::now();
